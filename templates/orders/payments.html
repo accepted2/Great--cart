@@ -111,7 +111,7 @@
 			<p class="text-center mb-3">
 				<img src="{% static './images/misc/payments.png' %}" height="26">
 			</p>
- 		{% if portfolio_demo %}<p>Portfolio demo: real payment is disabled. Your order can be reviewed without making a transaction.</p><a class="btn btn-primary" href="{% url 'store' %}">Continue exploring</a>{% else %}<div id="paypal-button-container"></div>{% endif %}
+ 		{% if portfolio_demo %}<p>Portfolio demo: no real money or delivery. Complete the sample order to see its receipt and order history.</p><form method="post" action="{% url 'demo_complete' %}">{% csrf_token %}<input type="hidden" name="order_number" value="{{order.order_number}}"><button type="submit" class="gk-button">Complete demo order</button></form>{% else %}<div id="paypal-button-container"></div>{% endif %}
 
 
 

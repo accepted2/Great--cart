@@ -151,9 +151,9 @@ def order_complete(request):
         ordered_products = OrderProduct.objects.filter(order_id=order.id)
         subtotal = 0
         for i in ordered_products:
-            subtotal += i.product.price * i.quantity
+            subtotal += i.product_price * i.quantity
 
-        payment = Payment.objects.get(payment_id=transID)
+        payment = Payment.objects.get(pk=order.payment_id,payment_id=transID,user=request.user)
         context = {
             'order': order,
             'ordered_products': ordered_products,
@@ -165,3 +165,43 @@ def order_complete(request):
         return render(request, 'orders/order_complete.html',context)
     except (Payment.DoesNotExist, Order.DoesNotExist):
         return redirect('home')
+
+from django.views.decorators.http import require_POST
+from django.db import transaction
+from django.urls import reverse
+from urllib.parse import urlencode
+
+@login_required(login_url='login')
+@require_POST
+@transaction.atomic
+def demo_complete(request):
+    from django.conf import settings
+    from django.http import HttpResponseForbidden
+    from django.contrib import messages
+    from django.shortcuts import get_object_or_404
+    from decimal import Decimal
+    import uuid
+    if not getattr(settings,"PORTFOLIO_DEMO",False):
+        return HttpResponseForbidden("Simulation is only available in the isolated demo.")
+    order=get_object_or_404(Order.objects.select_for_update(),user=request.user,order_number=request.POST.get("order_number"),is_ordered=False)
+    items=list(CartItem.objects.filter(user=request.user,is_active=True).select_related("product").prefetch_related("variations"))
+    total=sum(Decimal(item.product.price)*item.quantity for item in items)
+    tax=(total*Decimal("0.02")).quantize(Decimal("0.01"))
+    required={}
+    for item in items:
+        required[item.product_id]=required.get(item.product_id,0)+item.quantity
+    products={p.pk:p for p in Product.objects.select_for_update().filter(pk__in=required)}
+    if not items or abs(Decimal(str(order.order_total))-(total+tax))>Decimal("0.005") or any(not products[k].is_available or products[k].stock<v for k,v in required.items()):
+        messages.error(request,"Your bag changed. Please review it again.")
+        return redirect("cart")
+    payment=Payment.objects.create(user=request.user,payment_id="demo-"+uuid.uuid4().hex,payment_method="Demo (no charge)",amount_paid="0.00",status="SIMULATED")
+    for item in items:
+        row=OrderProduct.objects.create(order=order,payment=payment,user=request.user,product=item.product,quantity=item.quantity,product_price=item.product.price,ordered=True)
+        row.variations.set(item.variations.all())
+    # No real funds or inventory movements in this demonstration.
+    order.payment=payment
+    order.is_ordered=True
+    order.status="Completed"
+    order.save(update_fields=["payment","is_ordered","status","updated_at"])
+    CartItem.objects.filter(pk__in=[i.pk for i in items]).delete()
+    return redirect(reverse("order_complete")+"?"+urlencode({"order_number":order.order_number,"payment_id":payment.payment_id}))

@@ -57,7 +57,7 @@ def seed():
             Variation.objects.get_or_create(product=p,variation_category="color",variation_value=color)
             for size in sizes:
                 Variation.objects.get_or_create(product=p,variation_category="size",variation_value=size)
-    print("GREATKART_DEMO_SEED_OK products=20 categories=8")
+    print("GREATKART_DEMO_SEED_OK products=20 categories=8",flush=True)
 def bootstrap():
     import django
     from filelock import FileLock
@@ -75,5 +75,37 @@ def bootstrap():
             assert Product.objects.filter(slug__startswith="demo-").count()==20
             assert client.get("/").status_code==200
             assert client.get("/store/",{"sort":"price-asc"}).status_code==200
-            assert client.get(Product.objects.get(slug="demo-blue-shirt").get_url()).status_code==200
-        print("GREATKART_DEMO_HTTP_OK")
+            product=Product.objects.get(slug="demo-blue-shirt")
+            assert client.get(product.get_url()).status_code==200
+            assert client.get("/accounts/login/").status_code==200
+            assert client.get("/accounts/register/").status_code==200
+            from django.db import transaction
+            from accounts.models import Account
+            from carts.models import CartItem
+            from orders.models import Order
+            from django.urls import reverse
+            import uuid
+            with transaction.atomic():
+                try:
+                    username="smoke-"+uuid.uuid4().hex[:12]
+                    user=Account.objects.create_user(first_name="Test",last_name="Demo",username=username,email=username+"@example.invalid",password=None)
+                    user.is_active=True;user.save(update_fields=["is_active"])
+                    client.force_login(user)
+                    assert client.post(reverse("add_cart",args=[product.pk]),{"color":"Blue","size":"M"}).status_code==302
+                    item=CartItem.objects.get(user=user,product=product)
+                    assert client.get(reverse("cart")).status_code==200
+                    assert client.post(reverse("add_cart",args=[product.pk]),{"color":"Blue","size":"M"}).status_code==302
+                    item.refresh_from_db();assert item.quantity==2
+                    assert client.post(reverse("remove_cart",args=[product.pk,item.pk])).status_code==302
+                    assert client.get(reverse("checkout")).status_code==200
+                    address={"first_name":"Demo","last_name":"Test","email":"smoke@example.invalid","phone":"0000000000","address_line_1":"Demo street","address_line_2":"Unit 1","city":"Demo city","state":"Demo state","country":"Demo country","order_note":""}
+                    assert client.post(reverse("place_order"),address).status_code==200
+                    order=Order.objects.get(user=user)
+                    result=client.post(reverse("demo_complete"),{"order_number":order.order_number},follow=True)
+                    assert result.status_code==200 and b"Sample order complete" in result.content
+                    assert not CartItem.objects.filter(user=user).exists()
+                    assert client.get(reverse("dashboard")).status_code==200
+                    print("GREATKART_ORDER_FLOW_OK",flush=True)
+                finally:
+                    transaction.set_rollback(True)
+        print("GREATKART_DEMO_HTTP_OK",flush=True)

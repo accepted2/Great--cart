@@ -66,45 +66,21 @@ def login(request):
 
         user = auth.authenticate(email=email,password=password)
         if user is not None:
-            try:
-
-                cart = Cart.objects.get(cart_id =_cart_id(request))
-                is_cart_item_exists = CartItem.objects.filter(cart=cart).exists()
-
-                if is_cart_item_exists:
-                    cart_item = CartItem.objects.filter(cart=cart)
-
-                    # GETTING THE PRODUCT VARIATION BY CART ID
-                    product_variation =[]
-                    for item in cart_item:
-                        variation = item.variations.all()
-                        product_variation.append(list(variation))
-
-                    # GET THA CART ITEMS FROM THE USER TO ACCESS HIS PRODUCT VARIATION
-                    cart_item = CartItem.objects.filter(user=user)
-                    ex_var_list = []
-                    id = []
-                    for item in cart_item:
-                        existing_variation = item.variations.all()
-                        ex_var_list.append(list(existing_variation))
-                        id.append(item.id)
-
-                    for pr in product_variation:
-                        if pr in ex_var_list:
-                            index = ex_var_list.index(pr)
-                            item_id = id[index]
-                            item = CartItem.objects.get(id=item_id)
-                            item.quantity += 1
-                            item.user = user
-                            item.save()
+            from django.db import transaction
+            with transaction.atomic():
+                guest_cart=Cart.objects.filter(cart_id=_cart_id(request)).first()
+                if guest_cart:
+                    for guest in CartItem.objects.filter(cart=guest_cart,user__isnull=True).prefetch_related("variations"):
+                        desired={v.pk for v in guest.variations.all()}
+                        match=next((x for x in CartItem.objects.filter(user=user,product=guest.product,is_active=True).prefetch_related("variations") if {v.pk for v in x.variations.all()}==desired),None)
+                        if match:
+                            match.quantity=min(guest.product.stock,match.quantity+guest.quantity)
+                            match.save(update_fields=["quantity"])
+                            guest.delete()
                         else:
-                            cart_item = CartItem.objects.filter(cart=cart)
-                            for item in cart_item:
-                                item.user = user
-                                item.save()
-
-            except:
-                pass
+                            guest.user=user
+                            guest.cart=None
+                            guest.save(update_fields=["user","cart"])
             auth.login(request,user)
             messages.success(request,'You are now logged in')
             url = request.META.get('HTTP_REFERER')
@@ -117,7 +93,8 @@ def login(request):
                     return redirect(nextPage if url_has_allowed_host_and_scheme(nextPage, allowed_hosts={request.get_host()}, require_https=request.is_secure()) else 'dashboard')
 
             except:
-                return redirect('dashboard')
+                pass
+            return redirect('dashboard')
 
         else:
             messages.error(request,'Invalid login credentials')
