@@ -136,7 +136,9 @@ STATIC_URL = 'static/'
 
 STATICFILES_DIRS = [BASE_DIR / 'static',]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-django_heroku.settings(locals())
+PORTFOLIO_DEMO = os.environ.get('PORTFOLIO_DEMO') == '1'
+if not PORTFOLIO_DEMO:
+    django_heroku.settings(locals())
 # STATIC_ROOT = BASE_DIR /'static'
 # STATICFILES_DIRS = [
 #     'GreatKart/static',
@@ -164,3 +166,24 @@ EMAIL_HOST_PASSWORD = 'ouou asca kgab tzrx'
 EMAIL_USE_TLS = True
 
 SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin-allow-popups'
+
+# Dedicated, disposable public portfolio database. Never reuse historical account data.
+if PORTFOLIO_DEMO:
+    import secrets
+    DEBUG = False
+    SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_urlsafe(48)
+    ALLOWED_HOSTS = ["localhost", "127.0.0.1", "great-kart-1.onrender.com"]
+    if os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
+        ALLOWED_HOSTS.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
+    DATABASES = {"default": {"ENGINE":"django.db.backends.sqlite3",
+                             "NAME": BASE_DIR / "portfolio-demo.sqlite3",
+                             "OPTIONS":{"timeout":20}}}
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    STATIC_URL = "/static/"
+    WHITENOISE_USE_FINDERS = True
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+    TEMPLATES[0]["OPTIONS"]["context_processors"].append("GreatKart.portfolio_demo.context")
+    if os.environ.get("RENDER"):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO","https")
+        SESSION_COOKIE_SECURE = True
+        CSRF_COOKIE_SECURE = True

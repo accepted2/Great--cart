@@ -12,28 +12,34 @@ from store.models import Product, ReviewRating
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 
 # Create your views here.
-def store(request,category_slug=None):
-    categories = None
-    products = None
-    if category_slug != None:
-        categories = get_object_or_404(Category, slug=category_slug)
-        products = Product.objects.filter(category=categories, is_available=True)
-        paginator = Paginator(products, 1)
-        page = request.GET.get('page')
-        paged_products = paginator.get_page(page)
-        product_count = products.count()
-    else:
-        products = Product.objects.all().filter(is_available=True).order_by('id')
-        paginator = Paginator(products,3)
-        page = request.GET.get('page')
-        paged_products = paginator.get_page(page)
-        product_count = products.count()
-    context = {
-        'products': paged_products,
-        'product_count': product_count,
+def catalogue(request, category=None):
+    from store.models import Variation
+    products = Product.objects.filter(is_available=True).select_related("category")
+    if category:
+        products = products.filter(category=category)
+    keyword = request.GET.get("keyword","").strip()
+    if keyword:
+        products = products.filter(Q(description__icontains=keyword)|Q(product_name__icontains=keyword))
+    size = request.GET.get("size","").strip()
+    if size:
+        products = products.filter(variation__variation_category="size",variation__variation_value__iexact=size,variation__is_active=True)
+    for param, lookup in (("min_price","price__gte"),("max_price","price__lte")):
+        try:
+            value = int(request.GET.get(param,""))
+            if value >= 0:
+                products = products.filter(**{lookup:value})
+        except (ValueError,TypeError):
+            pass
+    order = {"price-asc":"price","price-desc":"-price","newest":"-created_at"}.get(request.GET.get("sort"),"id")
+    products=products.distinct().order_by(order,"id")
+    count=products.count()
+    sizes=list(Variation.objects.filter(variation_category="size",is_active=True).values_list("variation_value",flat=True).distinct().order_by("variation_value"))
+    paged=Paginator(products,12).get_page(request.GET.get("page"))
+    return render(request,"store/store.html",{"products":paged,"product_count":count,"category":category,"sizes":sizes})
 
-    }
-    return render(request, 'store/store.html',context)
+def store(request, category_slug=None):
+    category = get_object_or_404(Category,slug=category_slug) if category_slug else None
+    return catalogue(request, category)
 
 def product_detail(request,category_slug, product_slug):
     try:
@@ -62,17 +68,7 @@ def product_detail(request,category_slug, product_slug):
     return render(request,'store/product_detail.html', context)
 
 def search(request):
-    if 'keyword' in request.GET:
-        keyword = request.GET['keyword']
-        if keyword:
-            products = Product.objects.order_by('-created_at').filter(Q(description__icontains=keyword) | Q(product_name__icontains=keyword))
-            product_count = products.count()
-
-    context ={
-        'products': products,
-        'product_count': products.count,
-    }
-    return render(request,'store/store.html',context)
+    return catalogue(request)
 
 def submit_review(request,product_id):
     url = request.META.get('HTTP_REFERER')

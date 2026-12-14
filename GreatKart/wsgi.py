@@ -13,4 +13,7 @@ from django.core.wsgi import get_wsgi_application
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'GreatKart.settings')
 
+if os.environ.get("PORTFOLIO_DEMO") == "1":
+    from GreatKart.portfolio_demo import bootstrap
+    bootstrap()
 application = get_wsgi_application()

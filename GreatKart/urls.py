@@ -24,6 +24,7 @@ from . import views
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('',views.home, name='home'),
+    path('media/demo/<str:filename>', views.demo_image, name='demo_image'),
     path('store/',include('store.urls')),
     path('cart/', include('carts.urls')),
     path('accounts/',include('accounts.urls')),

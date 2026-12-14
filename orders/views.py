@@ -76,6 +76,10 @@ def place_order(request, total=0, quantity=0):
             return redirect('checkout')
 
 def payments(request):
+    from django.conf import settings
+    from django.http import HttpResponseForbidden
+    if getattr(settings,'PORTFOLIO_DEMO',False):
+        return HttpResponseForbidden('Real payments are disabled in the portfolio demo.')
     body = json.loads(request.body)
     order = Order.objects.get(user=request.user,is_ordered=False,order_number=body['orderID'])
     # Store

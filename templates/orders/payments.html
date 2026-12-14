@@ -6,7 +6,7 @@
 <div class="container">
 
 <!-- ============================ COMPONENT 1 ================================= -->
-<h4 class="text-center mb-10">Review your order and make Payment</h4>
+<h4 class="text-center mb-10">Review your order</h4>
 <div class="row">
 
 	<aside class="col-lg-8">
@@ -111,7 +111,7 @@
 			<p class="text-center mb-3">
 				<img src="{% static './images/misc/payments.png' %}" height="26">
 			</p>
- 		<div id="paypal-button-container"></div>
+ 		{% if portfolio_demo %}<p>Portfolio demo: real payment is disabled. Your order can be reviewed without making a transaction.</p><a class="btn btn-primary" href="{% url 'store' %}">Continue exploring</a>{% else %}<div id="paypal-button-container"></div>{% endif %}
 
 
 
@@ -131,7 +131,7 @@
 </section>
 <!-- ========================= SECTION CONTENT END// ========================= -->
 
-<script>
+{% if not portfolio_demo %}<script>
 
 	// using jQuery
 function getCookie(name) {
@@ -192,5 +192,5 @@ function getCookie(name) {
 			});
 		}
 	}).render('#paypal-button-container');
-</script>
+</script>{% endif %}
 {% endblock %}
