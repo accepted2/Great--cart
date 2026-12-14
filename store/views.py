@@ -64,6 +64,8 @@ def product_detail(request,category_slug, product_slug):
         'in_cart': in_cart,
         'orderproduct':orderproduct,
         'reviews': reviews,
+        'related': Product.objects.filter(category=single_product.category,is_available=True).exclude(pk=single_product.pk)[:4],
+        'gallery': ['/media/demo/item-12-side.jpg','/media/demo/item-12-sole.jpg'] if single_product.slug == 'demo-high-top' else [],
     }
     return render(request,'store/product_detail.html', context)
 

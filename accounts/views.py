@@ -5,6 +5,8 @@ from django.contrib.sites.shortcuts import get_current_site
 from django.core.mail import EmailMessage
 from django.http import HttpResponse
 from django.shortcuts import render, redirect
+from django.conf import settings
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.template.loader import render_to_string
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
@@ -29,6 +31,11 @@ def register(request):
             user.phone_number = phone_number
             user.save()
 
+            if getattr(settings,'PORTFOLIO_DEMO',False):
+                user.is_active=True
+                user.save(update_fields=['is_active'])
+                messages.success(request,'Demo account created. You can now sign in.')
+                return redirect('login')
             #User ACTIVATION
             current_site = get_current_site(request)
             mail_subject = 'Please activate your account'
@@ -107,7 +114,7 @@ def login(request):
                 params = dict(x.split('=') for x in query.split('&'))
                 if 'next' in params:
                     nextPage = params['next']
-                    return redirect(nextPage)
+                    return redirect(nextPage if url_has_allowed_host_and_scheme(nextPage, allowed_hosts={request.get_host()}, require_https=request.is_secure()) else 'dashboard')
 
             except:
                 return redirect('dashboard')
@@ -140,7 +147,9 @@ def activate(request,uidb64,token):
 
 @login_required(login_url='login')
 def dashboard(request):
-    return render(request,'accounts/dashboard.html')
+    from orders.models import Order
+    orders=Order.objects.filter(user=request.user).order_by('-created_at')
+    return render(request,'accounts/dashboard.html',{'orders':orders})
 
 def forgotPassword(request):
     if request.method =='POST':
@@ -199,4 +208,4 @@ def resetPassword(request):
             messages.error(request,'Password do not match!')
             return redirect('resetPassword')
     else:
-        return render(request,'Accounts/resetPassword.html')
+        return render(request,'accounts/resetPassword.html')

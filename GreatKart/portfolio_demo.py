@@ -6,12 +6,17 @@ ASSETS = {name:"media/photos/categories/"+name for name in (
     "ATX-Jeans.jpg","Blue-Shirt.jpg","Great-Tshirt.jpg","Mavi_jeans.jpg",
     "Puma-Ferrari-Shoes.jpg","US-Polo-Assn_Jacket.jpg","Wrangler-Shirt.jpg",
     "jordan-true-flight-basketball-shoes.jpg","jackets.jpg","jeans.jpg","shirts.jpg","shoes.png","tshirts.jpg")}
+ASSETS.update({f'item-{n}.jpg':f'static/images/items/{n}.jpg' for n in range(1,13)})
+ASSETS.update({'item-12-side.jpg':'static/images/items/12-1.jpg','item-12-sole.jpg':'static/images/items/12-2.jpg'})
 CATEGORIES = (
     ("demo-shirts","Shirts","shirts.jpg"),
     ("demo-denim","Denim","jeans.jpg"),
     ("demo-tshirts","T-shirts","tshirts.jpg"),
     ("demo-jackets","Jackets","jackets.jpg"),
     ("demo-shoes","Footwear","shoes.png"),
+    ("demo-accessories","Accessories","item-4.jpg"),
+    ("demo-tech","Technology","item-7.jpg"),
+    ("demo-home","Home","item-6.jpg"),
 )
 PRODUCTS = (
     ("demo-blue-shirt","Blue Oxford Shirt","demo-shirts","Blue-Shirt.jpg",39,"Blue",("S","M","L","XL"),"A clean blue shirt for an everyday wardrobe. Pair with jeans or tailored trousers."),
@@ -22,6 +27,18 @@ PRODUCTS = (
     ("demo-polo-jacket","US Polo Assn Jacket","demo-jackets","US-Polo-Assn_Jacket.jpg",89,"As shown",("S","M","L","XL"),"A versatile outerwear piece for transitional weather."),
     ("demo-puma-shoes","Puma Ferrari Sneakers","demo-shoes","Puma-Ferrari-Shoes.jpg",89,"As shown",("40","41","42","43","44"),"Sport-inspired footwear with a distinctive design."),
     ("demo-jordan","Jordan True Flight","demo-shoes","jordan-true-flight-basketball-shoes.jpg",119,"As shown",("40","41","42","43","44"),"Basketball-inspired high-top footwear for the sneaker collection."),
+    ("demo-polo","Blue textured polo","demo-shirts","item-1.jpg",35,"Blue",("S","M","L","XL",),"Short-sleeve polo with a button placket and textured finish."),
+    ("demo-parka","Camel hooded parka","demo-jackets","item-2.jpg",125,"Camel",("S","M","L","XL",),"Hooded outerwear with multiple front pockets and a warm-looking lining."),
+    ("demo-shorts","Indigo denim shorts","demo-denim","item-3.jpg",42,"Indigo",("30","32","34","36",),"Classic five-pocket denim shorts for warmer days."),
+    ("demo-backpack","Blue daypack","demo-accessories","item-4.jpg",65,"Blue",("One size",),"Compact zip-front backpack with top handles and a front pocket."),
+    ("demo-sleeve","Cognac laptop sleeve","demo-accessories","item-5.jpg",49,"Cognac",("One size",),"Slim protective sleeve with a smooth cognac finish."),
+    ("demo-chair","Charcoal lounge chair","demo-home","item-6.jpg",249,"Charcoal",("One size",),"A compact upholstered armchair with a curved back and dark legs."),
+    ("demo-watch","Black smartwatch","demo-tech","item-7.jpg",199,"Black",("One size",),"Square-faced smartwatch with a black strap. Illustrative catalogue item."),
+    ("demo-earbuds","White wireless earbuds","demo-tech","item-8.jpg",99,"White",("One size",),"Wireless earbuds with a compact charging case."),
+    ("demo-headphones","Black over-ear headphones","demo-tech","item-9.jpg",149,"Black",("One size",),"Over-ear headphones with a padded headband and closed earcups."),
+    ("demo-thermostat","Smart thermostat","demo-home","item-10.jpg",139,"Black",("One size",),"A wall-mounted smart thermostat with a digital display."),
+    ("demo-camera","Compact action camera","demo-tech","item-11.jpg",229,"Black",("One size",),"Compact action camera with a wide-angle lens and front display."),
+    ("demo-high-top","Navy leather high-top sneakers","demo-shoes","item-12.jpg",159,"Navy",("40","41","42","43","44",),"Navy high-top sneakers with contrasting white toe caps and soles."),
 )
 def context(request):
     return {"portfolio_demo":True}
@@ -40,7 +57,7 @@ def seed():
             Variation.objects.get_or_create(product=p,variation_category="color",variation_value=color)
             for size in sizes:
                 Variation.objects.get_or_create(product=p,variation_category="size",variation_value=size)
-    print("GREATKART_DEMO_SEED_OK products=8 categories=5")
+    print("GREATKART_DEMO_SEED_OK products=20 categories=8")
 def bootstrap():
     import django
     from filelock import FileLock
@@ -55,7 +72,7 @@ def bootstrap():
         from store.models import Product
         with override_settings(ALLOWED_HOSTS=["testserver"]):
             client=Client()
-            assert Product.objects.filter(slug__startswith="demo-").count()==8
+            assert Product.objects.filter(slug__startswith="demo-").count()==20
             assert client.get("/").status_code==200
             assert client.get("/store/",{"sort":"price-asc"}).status_code==200
             assert client.get(Product.objects.get(slug="demo-blue-shirt").get_url()).status_code==200

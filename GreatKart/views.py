@@ -3,7 +3,7 @@ from store.models import Product
 from category.models import Category
 
 def home(request):
-    products = Product.objects.filter(is_available=True).select_related("category").order_by("id")[:8]
+    products = Product.objects.filter(is_available=True).select_related("category").order_by("-id")[:8]
     categories = Category.objects.all().order_by("category_name")
     return render(request,"home.html",{"products":products,"categories":categories})
 

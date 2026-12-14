@@ -13,6 +13,9 @@ from store.models import Product
 
 
 # Create your views here.
+from django.contrib.auth.decorators import login_required
+
+@login_required(login_url='login')
 def place_order(request, total=0, quantity=0):
     current_user = request.user
 
@@ -138,12 +141,13 @@ def payments(request):
     }
     return JsonResponse(data)
 
+@login_required(login_url='login')
 def order_complete(request):
     order_number = request.GET.get('order_number')
     transID = request.GET.get('payment_id')
 
     try:
-        order = Order.objects.get(order_number = order_number, is_ordered = True)
+        order = Order.objects.get(order_number = order_number, is_ordered = True, user=request.user)
         ordered_products = OrderProduct.objects.filter(order_id=order.id)
         subtotal = 0
         for i in ordered_products:
